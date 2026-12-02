@@ -27,7 +27,7 @@ const AdminLogin = () => {
       setLoading(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/admin/login",
+        "https://kaamsaathi-17md.onrender.com/api/admin/login",
         {
           method: "POST",
           headers: {

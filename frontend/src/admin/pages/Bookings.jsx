@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-const API = "http://localhost:5000/api";
+const API = "https://kaamsaathi-17md.onrender.com/api";
 
 const statusStyles = {
   pending: "bg-amber-50 text-amber-700 ring-amber-200",

@@ -5,10 +5,8 @@ const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
 
-// Auth Routes
+// Routes
 const authRoutes = require("./routes/authRoutes");
-
-
 const adminRoutes = require("./routes/adminRoutes");
 const providerRoutes = require("./routes/providerRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
@@ -16,44 +14,78 @@ const notificationRoutes = require("./routes/notificationRoutes");
 
 const app = express();
 
-// Middleware
+// Allowed Frontend Origins
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://kaamsaathi.vercel.app",
+];
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: (origin, callback) => {
+      // Allow requests without an origin (e.g. Postman)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(
+        new Error(`CORS blocked for origin: ${origin}`)
+      );
+    },
     credentials: true,
   })
 );
 
+// Middleware
 app.use(express.json());
 
 // Database Connection
 connectDB();
 
-// Test Route
+// Root Route
 app.get("/", (req, res) => {
-  res.json({
+  res.status(200).json({
     success: true,
     message: "KaamSaathi Backend is Running!",
   });
 });
 
-// Health Check API
+// Health Check
 app.get("/api/health", (req, res) => {
-  res.json({
+  res.status(200).json({
     success: true,
     message: "KaamSaathi API is Working!",
   });
 });
 
-// Authentication Routes
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/providers", providerRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/notifications", notificationRoutes);
-// Server
+
+// Handle Unknown Routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API route not found",
+  });
+});
+
+// Global Error Handler
+app.use((err, req, res, next) => {
+  console.error("Server Error:", err.message);
+
+  res.status(500).json({
+    success: false,
+    message: "Internal Server Error",
+  });
+});
+
+// Start Server
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`KaamSaathi Server running on port ${PORT}`);
 });

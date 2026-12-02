@@ -30,7 +30,7 @@ import {
 
 import { logoutUser } from "../utils/auth";
 
-const API = "http://localhost:5000/api";
+const API = "https://kaamsaathi-17md.onrender.com/api";
 
 // Customer mobile number helper
 const getCustomerContact = (mobile) => {

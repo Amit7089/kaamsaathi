@@ -12,7 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api";
+const API = "https://kaamsaathi-17md.onrender.com/api";
 
 const DEFAULT_SETTINGS = {
   websiteName: "KaamSaathi",

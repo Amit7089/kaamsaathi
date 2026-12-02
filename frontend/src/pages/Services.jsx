@@ -30,7 +30,7 @@ import {
   BadgeCheck,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://kaamsaathi-17md.onrender.com/api";
 
 const categories = [
   { name: "सभी सेवाएँ", slug: "all", icon: BriefcaseBusiness },

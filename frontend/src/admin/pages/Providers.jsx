@@ -24,7 +24,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/admin";
+const API_URL = "https://kaamsaathi-17md.onrender.com/api/admin";
 
 const Providers = () => {
   const navigate = useNavigate();

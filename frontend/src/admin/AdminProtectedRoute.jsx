@@ -16,7 +16,7 @@ function AdminProtectedRoute() {
 
       try {
         const response = await fetch(
-          "http://localhost:5000/api/admin/me",
+          "https://kaamsaathi-17md.onrender.com/api/admin/me",
           {
             method: "GET",
             headers: {
