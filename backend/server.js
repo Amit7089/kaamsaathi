@@ -17,7 +17,7 @@ const app = express();
 // Allowed Frontend Origins
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://kaamsaathi.vercel.app",
+  "https://kaamsaathi-village.vercel.app",
 ];
 
 app.use(
