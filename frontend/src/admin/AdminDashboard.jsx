@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -68,7 +67,9 @@ const getStatusClass = (status) => {
     cancelled: "bg-gray-100 text-gray-600",
   };
 
-  return classes[String(status || "").toLowerCase()] || "bg-gray-100 text-gray-600";
+  return (
+    classes[String(status || "").toLowerCase()] || "bg-gray-100 text-gray-600"
+  );
 };
 
 const getStatusLabel = (status) => {
@@ -110,6 +111,36 @@ const AdminDashboard = () => {
 
   const [liveStats, setLiveStats] = useState(initialStats);
   const [bookings, setBookings] = useState([]);
+
+  const defaultRevenueSettings = {
+  mode: "demo",
+  currency: "INR",
+  commission: {
+    enabled: false,
+    rate: 5,
+  },
+  premiumPlan: {
+    enabled: false,
+    name: "Premium",
+    price: 199,
+    duration: 30,
+  },
+  featuredPlan: {
+    enabled: false,
+    name: "Featured Listing",
+    price: 99,
+    duration: 7,
+  },
+};
+
+const [revenueSettings, setRevenueSettings] = useState(
+  defaultRevenueSettings
+);
+
+const [revenueLoading, setRevenueLoading] = useState(false);
+const [revenueSaving, setRevenueSaving] = useState(false);
+const [revenueMessage, setRevenueMessage] = useState("");
+const [revenueError, setRevenueError] = useState("");
 
   const [statsLoading, setStatsLoading] = useState(true);
   const [bookingsLoading, setBookingsLoading] = useState(true);
@@ -211,13 +242,137 @@ const AdminDashboard = () => {
     }
   };
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+// FETCH REVENUE SETTINGS FROM DATABASE
+const fetchRevenueSettings = async () => {
+  const token = localStorage.getItem("kaamsaathi_admin_token");
+
+  if (!token) {
+    navigate("/admin/login", { replace: true });
+    return;
+  }
+
+  try {
+    setRevenueLoading(true);
+    setRevenueError("");
+    setRevenueMessage("");
+
+    const response = await fetch(`${API}/admin/settings`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401 || response.status === 403) {
+      handleUnauthorized();
+      return;
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Revenue settings load नहीं हुईं।");
+    }
+
+    const saved = data.settings?.revenueSettings || {};
+
+    setRevenueSettings({
+      ...defaultRevenueSettings,
+      ...saved,
+      commission: {
+        ...defaultRevenueSettings.commission,
+        ...saved.commission,
+      },
+      premiumPlan: {
+        ...defaultRevenueSettings.premiumPlan,
+        ...saved.premiumPlan,
+      },
+      featuredPlan: {
+        ...defaultRevenueSettings.featuredPlan,
+        ...saved.featuredPlan,
+      },
+    });
+  } catch (error) {
+    console.error("Revenue Settings Fetch Error:", error);
+    setRevenueError(error.message || "Settings load नहीं हुईं।");
+  } finally {
+    setRevenueLoading(false);
+  }
+};
+
+// SAVE REVENUE SETTINGS TO DATABASE
+const saveRevenueSettings = async () => {
+  const token = localStorage.getItem("kaamsaathi_admin_token");
+
+  if (!token) {
+    navigate("/admin/login", { replace: true });
+    return;
+  }
+
+  try {
+    setRevenueSaving(true);
+    setRevenueError("");
+    setRevenueMessage("");
+
+    const response = await fetch(`${API}/admin/settings`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        revenueSettings,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (response.status === 401 || response.status === 403) {
+      handleUnauthorized();
+      return;
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Revenue settings save नहीं हुईं।");
+    }
+
+    const saved = data.settings?.revenueSettings || {};
+
+    setRevenueSettings({
+      ...defaultRevenueSettings,
+      ...saved,
+      commission: {
+        ...defaultRevenueSettings.commission,
+        ...saved.commission,
+      },
+      premiumPlan: {
+        ...defaultRevenueSettings.premiumPlan,
+        ...saved.premiumPlan,
+      },
+      featuredPlan: {
+        ...defaultRevenueSettings.featuredPlan,
+        ...saved.featuredPlan,
+      },
+    });
+
+    setRevenueMessage("Revenue settings successfully saved!");
+  } catch (error) {
+    console.error("Revenue Settings Save Error:", error);
+    setRevenueError(error.message || "Settings save नहीं हुईं।");
+  } finally {
+    setRevenueSaving(false);
+  }
+};
+
+useEffect(() => {
+  fetchDashboardData();
+  fetchRevenueSettings();
+}, []);
+ 
 
   const handleLogout = () => {
     const confirmed = window.confirm(
-      "क्या आप वाकई Admin Panel से Logout करना चाहते हैं?"
+      "क्या आप वाकई Admin Panel से Logout करना चाहते हैं?",
     );
 
     if (!confirmed) return;
@@ -227,13 +382,13 @@ const AdminDashboard = () => {
 
     navigate("/admin/login", { replace: true });
   };
-
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "users", label: "Users", icon: Users },
     { id: "providers", label: "Service Providers", icon: Briefcase },
     { id: "bookings", label: "Bookings", icon: CalendarDays },
     { id: "categories", label: "Categories", icon: Tags },
+    { id: "revenue", label: "Revenue Management", icon: IndianRupee },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -265,10 +420,7 @@ const AdminDashboard = () => {
   ];
 
   const monthlyData = liveStats.monthlyBookings || [];
-  const maxMonthlyCount = Math.max(
-    1,
-    ...monthlyData.map(getMonthlyCount)
-  );
+  const maxMonthlyCount = Math.max(1, ...monthlyData.map(getMonthlyCount));
 
   const recentBookings = bookings.slice(0, 5);
 
@@ -341,10 +493,7 @@ const AdminDashboard = () => {
 
           <tbody>
             {items.map((booking) => (
-              <tr
-                key={booking._id}
-                className="border-b last:border-0 text-sm"
-              >
+              <tr key={booking._id} className="border-b last:border-0 text-sm">
                 <td className="py-4 font-bold text-gray-700">
                   #{getBookingId(booking)}
                 </td>
@@ -386,7 +535,7 @@ const AdminDashboard = () => {
                 <td>
                   <span
                     className={`px-3 py-1.5 rounded-full text-xs font-bold ${getStatusClass(
-                      booking.status
+                      booking.status,
                     )}`}
                   >
                     {getStatusLabel(booking.status)}
@@ -405,9 +554,7 @@ const AdminDashboard = () => {
       {/* SIDEBAR */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-40 w-72 bg-[#102C24] text-white flex flex-col p-5 transition-transform duration-300 ${
-          mobileMenu
-            ? "translate-x-0"
-            : "-translate-x-full lg:translate-x-0"
+          mobileMenu ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="flex items-center justify-between mb-10 px-2">
@@ -415,9 +562,7 @@ const AdminDashboard = () => {
             <h1 className="text-2xl font-extrabold text-white">
               Kaam<span className="text-[#F57C00]">Saathi</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-1">
-              ADMIN CONTROL PANEL
-            </p>
+            <p className="text-xs text-gray-400 mt-1">ADMIN CONTROL PANEL</p>
           </div>
 
           <button
@@ -503,9 +648,7 @@ const AdminDashboard = () => {
             </button>
 
             <div>
-              <h2 className="font-bold text-gray-800 text-lg">
-                Admin Panel
-              </h2>
+              <h2 className="font-bold text-gray-800 text-lg">Admin Panel</h2>
               <p className="text-xs text-gray-400">
                 Manage your KaamSaathi platform
               </p>
@@ -520,7 +663,9 @@ const AdminDashboard = () => {
             >
               <RefreshCw
                 size={18}
-                className={statsLoading || bookingsLoading ? "animate-spin" : ""}
+                className={
+                  statsLoading || bookingsLoading ? "animate-spin" : ""
+                }
               />
             </button>
 
@@ -587,13 +732,11 @@ const AdminDashboard = () => {
                         {statsLoading
                           ? "..."
                           : typeof stat.value === "number"
-                          ? stat.value.toLocaleString("en-IN")
-                          : stat.value}
+                            ? stat.value.toLocaleString("en-IN")
+                            : stat.value}
                       </h3>
 
-                      <p className="text-sm text-gray-500 mt-1">
-                        {stat.label}
-                      </p>
+                      <p className="text-sm text-gray-500 mt-1">{stat.label}</p>
                     </div>
                   );
                 })}
@@ -781,6 +924,436 @@ const AdminDashboard = () => {
             </div>
           )}
 
+          {/* REVENUE MANAGEMENT */}
+          
+{/* REVENUE MANAGEMENT */}
+{activeTab === "revenue" && (
+  <div className="space-y-6">
+    {/* HEADER */}
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-800">
+          Revenue Management
+        </h1>
+        <p className="text-sm text-gray-500 mt-2">
+          Manage commission, membership and featured listing prices.
+        </p>
+      </div>
+
+      <span className="w-fit px-4 py-2 rounded-full bg-orange-50 text-orange-700 text-xs font-bold">
+        DEMO MODE — No Real Payments
+      </span>
+    </div>
+
+    {/* STATUS MESSAGES */}
+    {revenueError && (
+      <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        {revenueError}
+      </div>
+    )}
+
+    {revenueMessage && (
+      <div className="p-4 rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm">
+        {revenueMessage}
+      </div>
+    )}
+
+    {revenueLoading ? (
+      <div className="bg-white rounded-2xl p-12 text-center border border-gray-100">
+        <RefreshCw className="animate-spin mx-auto mb-3 text-[#1B8F55]" size={28} />
+        <p className="text-gray-500">Revenue settings लोड हो रही हैं...</p>
+      </div>
+    ) : (
+      <>
+        {/* OVERVIEW CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          {[
+            {
+              title: "Total Revenue",
+              amount: "₹0",
+              subtitle: "Actual collected revenue",
+              icon: IndianRupee,
+              color: "bg-green-50 text-green-600",
+            },
+            {
+              title: "Monthly Revenue",
+              amount: "₹0",
+              subtitle: "Current month collection",
+              icon: CalendarDays,
+              color: "bg-blue-50 text-blue-600",
+            },
+            {
+              title: "Booking Commission",
+              amount: `${revenueSettings.commission.rate}%`,
+              subtitle: "Configured commission rate",
+              icon: TrendingUp,
+              color: "bg-purple-50 text-purple-600",
+            },
+            {
+              title: "Premium Membership",
+              amount: formatCurrency(revenueSettings.premiumPlan.price),
+              subtitle: `${revenueSettings.premiumPlan.duration} days plan`,
+              icon: UserCheck,
+              color: "bg-orange-50 text-orange-600",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <div
+                key={item.title}
+                className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm"
+              >
+                <div className="flex justify-between items-center">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${item.color}`}>
+                    <Icon size={23} />
+                  </div>
+                  <span className="text-xs text-gray-400">Overview</span>
+                </div>
+
+                <h2 className="text-2xl font-extrabold text-gray-800 mt-5">
+                  {item.amount}
+                </h2>
+
+                <p className="text-sm font-semibold text-gray-700 mt-1">
+                  {item.title}
+                </p>
+
+                <p className="text-xs text-gray-400 mt-1">
+                  {item.subtitle}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* COMMISSION SETTINGS */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <TrendingUp size={22} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-800">
+                Booking Commission
+              </h2>
+              <p className="text-xs text-gray-400">
+                Proposed commission on completed bookings
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Commission Rate (%)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                value={revenueSettings.commission.rate}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    commission: {
+                      ...prev.commission,
+                      rate: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50">
+              <div>
+                <p className="font-semibold text-gray-700 text-sm">
+                  Commission Enabled
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  Configuration switch only
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={revenueSettings.commission.enabled}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    commission: {
+                      ...prev.commission,
+                      enabled: e.target.checked,
+                    },
+                  }));
+                }}
+                className="w-5 h-5 accent-green-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* PREMIUM PLAN */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+              <UserCheck size={22} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-800">
+                Premium Membership
+              </h2>
+              <p className="text-xs text-gray-400">
+                Provider premium subscription pricing
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Plan Name
+              </label>
+              <input
+                type="text"
+                value={revenueSettings.premiumPlan.name}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    premiumPlan: {
+                      ...prev.premiumPlan,
+                      name: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Price (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={revenueSettings.premiumPlan.price}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    premiumPlan: {
+                      ...prev.premiumPlan,
+                      price: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Duration (Days)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={revenueSettings.premiumPlan.duration}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    premiumPlan: {
+                      ...prev.premiumPlan,
+                      duration: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-3 mt-5 p-4 rounded-xl bg-gray-50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={revenueSettings.premiumPlan.enabled}
+              onChange={(e) => {
+                setRevenueMessage("");
+                setRevenueSettings((prev) => ({
+                  ...prev,
+                  premiumPlan: {
+                    ...prev.premiumPlan,
+                    enabled: e.target.checked,
+                  },
+                }));
+              }}
+              className="w-5 h-5 accent-green-600"
+            />
+            <span className="text-sm font-semibold text-gray-700">
+              Premium Plan Enabled (Configuration Only)
+            </span>
+          </label>
+        </div>
+
+        {/* FEATURED LISTING */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <TrendingUp size={22} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-gray-800">
+                Featured Listing
+              </h2>
+              <p className="text-xs text-gray-400">
+                Promoted provider profile pricing
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Plan Name
+              </label>
+              <input
+                type="text"
+                value={revenueSettings.featuredPlan.name}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    featuredPlan: {
+                      ...prev.featuredPlan,
+                      name: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Price (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={revenueSettings.featuredPlan.price}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    featuredPlan: {
+                      ...prev.featuredPlan,
+                      price: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Duration (Days)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={revenueSettings.featuredPlan.duration}
+                onChange={(e) => {
+                  setRevenueMessage("");
+                  setRevenueSettings((prev) => ({
+                    ...prev,
+                    featuredPlan: {
+                      ...prev.featuredPlan,
+                      duration: e.target.value,
+                    },
+                  }));
+                }}
+                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:ring-2 focus:ring-green-500"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-3 mt-5 p-4 rounded-xl bg-gray-50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={revenueSettings.featuredPlan.enabled}
+              onChange={(e) => {
+                setRevenueMessage("");
+                setRevenueSettings((prev) => ({
+                  ...prev,
+                  featuredPlan: {
+                    ...prev.featuredPlan,
+                    enabled: e.target.checked,
+                  },
+                }));
+              }}
+              className="w-5 h-5 accent-green-600"
+            />
+            <span className="text-sm font-semibold text-gray-700">
+              Featured Listing Enabled (Configuration Only)
+            </span>
+          </label>
+        </div>
+
+        {/* SAVE BUTTON */}
+        <div className="bg-white rounded-2xl border border-gray-100 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-bold text-gray-800">
+              Save Revenue Configuration
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              Changes will be stored in MongoDB.
+            </p>
+          </div>
+
+          <button
+            onClick={saveRevenueSettings}
+            disabled={revenueSaving}
+            className="flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-[#1B8F55] text-white font-bold hover:bg-[#11633B] disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {revenueSaving ? (
+              <>
+                <RefreshCw size={18} className="animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <IndianRupee size={18} />
+                Save Settings
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* PAYMENT NOTICE */}
+        <div className="p-5 bg-orange-50 border border-orange-100 rounded-2xl">
+          <p className="font-bold text-orange-800 flex items-center gap-2">
+            <Clock size={18} />
+            Demo Mode Active
+          </p>
+          <p className="text-sm text-orange-700 mt-2">
+            ये Pricing अभी केवल Configuration है। कोई वास्तविक Commission,
+            Membership Payment या Featured Listing Payment collect नहीं हो रही है।
+            Total Revenue और Monthly Revenue अभी ₹0 ही दिखाएँगे।
+          </p>
+        </div>
+      </>
+    )}
+  </div>
+)}
+
+
           {/* CATEGORIES */}
           {activeTab === "categories" && (
             <div className="bg-white rounded-2xl border border-gray-100 p-6">
@@ -856,7 +1429,8 @@ const AdminDashboard = () => {
                 </div>
 
                 <p className="text-xs text-gray-400">
-                  Account settings update करने की सुविधा अभी backend में उपलब्ध नहीं है।
+                  Account settings update करने की सुविधा अभी backend में उपलब्ध
+                  नहीं है।
                 </p>
               </div>
             </div>

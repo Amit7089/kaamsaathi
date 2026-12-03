@@ -557,6 +557,7 @@ const getAdminSettings = async (req, res) => {
 // ======================================
 // UPDATE ADMIN SETTINGS
 // ======================================
+
 const updateAdminSettings = async (req, res) => {
   try {
     const {
@@ -566,10 +567,12 @@ const updateAdminSettings = async (req, res) => {
       supportMobile,
       maintenance,
       notifications,
+      revenueSettings,
     } = req.body;
 
     const updateData = {};
 
+    // Website Settings
     if (websiteName !== undefined) {
       if (!websiteName.trim()) {
         return res.status(400).json({
@@ -611,6 +614,7 @@ const updateAdminSettings = async (req, res) => {
       updateData.maintenance = maintenance;
     }
 
+    // Notification Settings
     if (notifications !== undefined) {
       if (
         !notifications ||
@@ -643,6 +647,189 @@ const updateAdminSettings = async (req, res) => {
 
         if (notifications[key] !== undefined) {
           updateData[`notifications.${key}`] = notifications[key];
+        }
+      }
+    }
+
+    // Revenue Settings
+    if (revenueSettings !== undefined) {
+      if (
+        !revenueSettings ||
+        typeof revenueSettings !== "object" ||
+        Array.isArray(revenueSettings)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid revenue settings.",
+        });
+      }
+
+      // Revenue Mode
+      if (revenueSettings.mode !== undefined) {
+        if (!["demo", "live"].includes(revenueSettings.mode)) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid revenue mode.",
+          });
+        }
+
+        updateData["revenueSettings.mode"] = revenueSettings.mode;
+      }
+
+      // Commission Settings
+      if (revenueSettings.commission !== undefined) {
+        const commission = revenueSettings.commission;
+
+        if (
+          !commission ||
+          typeof commission !== "object" ||
+          Array.isArray(commission)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid commission settings.",
+          });
+        }
+
+        if (commission.enabled !== undefined) {
+          if (typeof commission.enabled !== "boolean") {
+            return res.status(400).json({
+              success: false,
+              message: "Invalid commission status.",
+            });
+          }
+
+          updateData["revenueSettings.commission.enabled"] =
+            commission.enabled;
+        }
+
+        if (commission.rate !== undefined) {
+          const rate = Number(commission.rate);
+
+          if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+            return res.status(400).json({
+              success: false,
+              message: "Commission rate must be between 0 and 100.",
+            });
+          }
+
+          updateData["revenueSettings.commission.rate"] = rate;
+        }
+      }
+
+      // Premium Plan Settings
+      if (revenueSettings.premiumPlan !== undefined) {
+        const plan = revenueSettings.premiumPlan;
+
+        if (
+          !plan ||
+          typeof plan !== "object" ||
+          Array.isArray(plan)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid premium plan settings.",
+          });
+        }
+
+        if (plan.enabled !== undefined) {
+          if (typeof plan.enabled !== "boolean") {
+            return res.status(400).json({
+              success: false,
+              message: "Invalid premium plan status.",
+            });
+          }
+
+          updateData["revenueSettings.premiumPlan.enabled"] =
+            plan.enabled;
+        }
+
+        if (plan.price !== undefined) {
+          const price = Number(plan.price);
+
+          if (!Number.isFinite(price) || price < 0) {
+            return res.status(400).json({
+              success: false,
+              message: "Premium price cannot be negative.",
+            });
+          }
+
+          updateData["revenueSettings.premiumPlan.price"] = price;
+        }
+
+        if (plan.duration !== undefined) {
+          const duration = Number(plan.duration);
+
+          if (
+            !Number.isInteger(duration) ||
+            duration < 1
+          ) {
+            return res.status(400).json({
+              success: false,
+              message: "Premium duration must be at least 1 day.",
+            });
+          }
+
+          updateData["revenueSettings.premiumPlan.duration"] =
+            duration;
+        }
+      }
+
+      // Featured Listing Settings
+      if (revenueSettings.featuredPlan !== undefined) {
+        const plan = revenueSettings.featuredPlan;
+
+        if (
+          !plan ||
+          typeof plan !== "object" ||
+          Array.isArray(plan)
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid featured listing settings.",
+          });
+        }
+
+        if (plan.enabled !== undefined) {
+          if (typeof plan.enabled !== "boolean") {
+            return res.status(400).json({
+              success: false,
+              message: "Invalid featured listing status.",
+            });
+          }
+
+          updateData["revenueSettings.featuredPlan.enabled"] =
+            plan.enabled;
+        }
+
+        if (plan.price !== undefined) {
+          const price = Number(plan.price);
+
+          if (!Number.isFinite(price) || price < 0) {
+            return res.status(400).json({
+              success: false,
+              message: "Featured listing price cannot be negative.",
+            });
+          }
+
+          updateData["revenueSettings.featuredPlan.price"] = price;
+        }
+
+        if (plan.duration !== undefined) {
+          const duration = Number(plan.duration);
+
+          if (
+            !Number.isInteger(duration) ||
+            duration < 1
+          ) {
+            return res.status(400).json({
+              success: false,
+              message: "Featured listing duration must be at least 1 day.",
+            });
+          }
+
+          updateData["revenueSettings.featuredPlan.duration"] =
+            duration;
         }
       }
     }

@@ -1,13 +1,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+
 import {
   Search,
   MapPin,
-  Star,
   ArrowRight,
   ShieldCheck,
-  Clock,
   BriefcaseBusiness,
   Zap,
   Droplets,
@@ -26,7 +25,6 @@ import {
   X,
   RefreshCw,
   Phone,
-  Users,
   BadgeCheck,
 } from "lucide-react";
 
@@ -65,14 +63,131 @@ const villages = [
   "पीरा",
   "सद्दूपुरा",
   "खजुराहो",
+  "अन्य गाँव / क्षेत्र",
 ];
 
+// Search normalization
 function normalize(value) {
   return String(value || "").trim().toLowerCase();
 }
 
+// Category aliases: Hindi and English service names
+const categoryAliases = {
+  electrician: [
+    "electrician",
+    "electric",
+    "इलेक्ट्रिशियन",
+    "इलेक्ट्रीशियन",
+    "बिजली मिस्त्री",
+    "बिजली",
+  ],
+  plumber: [
+    "plumber",
+    "प्लंबर",
+    "नल मिस्त्री",
+    "पाइप मिस्त्री",
+  ],
+  carpenter: [
+    "carpenter",
+    "बढ़ई",
+    "कारपेंटर",
+    "लकड़ी मिस्त्री",
+  ],
+  painter: [
+    "painter",
+    "पेंटर",
+    "रंगाई",
+    "पुताई",
+  ],
+  "ac-mechanic": [
+    "ac mechanic",
+    "ac",
+    "एसी मैकेनिक",
+    "एसी",
+    "कूलर",
+  ],
+  mason: [
+    "mason",
+    "राजमिस्त्री",
+    "मिस्त्री",
+    "निर्माण",
+  ],
+  agriculture: [
+    "agriculture",
+    "कृषि",
+    "खेती",
+    "ट्रैक्टर",
+    "किसान",
+  ],
+  "vehicle-mechanic": [
+    "vehicle mechanic",
+    "mechanic",
+    "वाहन मैकेनिक",
+    "गाड़ी मिस्त्री",
+    "मोटर मैकेनिक",
+  ],
+  cleaning: [
+    "cleaning",
+    "सफाई",
+    "क्लीनिंग",
+  ],
+  beauty: [
+    "beauty",
+    "ब्यूटी",
+    "ब्यूटी पार्लर",
+    "सैलून",
+    "नाई",
+  ],
+  education: [
+    "education",
+    "शिक्षा",
+    "ट्यूशन",
+    "टीचर",
+    "शिक्षक",
+  ],
+  events: [
+    "events",
+    "event",
+    "शादी",
+    "इवेंट",
+    "डीजे",
+    "डेकोरेशन",
+  ],
+  transport: [
+    "transport",
+    "परिवहन",
+    "ट्रांसपोर्ट",
+    "गाड़ी",
+  ],
+  "digital-services": [
+    "digital",
+    "digital services",
+    "डिजिटल",
+    "कंप्यूटर",
+    "ऑनलाइन",
+  ],
+};
+
+// Match provider service to category
 function getProviderCategorySlug(service) {
   const normalizedService = normalize(service);
+
+  if (!normalizedService) return "";
+
+  for (const [slug, aliases] of Object.entries(categoryAliases)) {
+    if (
+      aliases.some((alias) => {
+        const normalizedAlias = normalize(alias);
+
+        return (
+          normalizedService === normalizedAlias ||
+          normalizedService.includes(normalizedAlias)
+        );
+      })
+    ) {
+      return slug;
+    }
+  }
 
   const category = categories.find(
     (item) =>
@@ -96,6 +211,7 @@ function getInitials(name = "") {
 function Services() {
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // URL से Category पढ़ना
   const requestedCategory = searchParams.get("category") || "all";
 
   const selectedCategory = categories.some(
@@ -104,13 +220,39 @@ function Services() {
     ? requestedCategory
     : "all";
 
-  const [search, setSearch] = useState("");
-  const [selectedVillage, setSelectedVillage] = useState("सभी गाँव");
+  // URL से Hero Search और Village पढ़ना
+  const [search, setSearch] = useState(
+    () => searchParams.get("search") || ""
+  );
+
+  const initialVillage = searchParams.get("village") || "सभी गाँव";
+
+  const [selectedVillage, setSelectedVillage] = useState(
+    villages.includes(initialVillage)
+      ? initialVillage
+      : "सभी गाँव"
+  );
+
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch real verified providers
+  // यदि URL Parameters बदलें तो Search और Village अपडेट करें
+  useEffect(() => {
+    const urlSearch = searchParams.get("search") || "";
+    const urlVillage = searchParams.get("village") || "सभी गाँव";
+
+    setSearch(urlSearch);
+
+    setSelectedVillage(
+      villages.includes(urlVillage) ? urlVillage : "सभी गाँव"
+    );
+  }, [
+    searchParams.get("search"),
+    searchParams.get("village"),
+  ]);
+
+  // Fetch verified providers
   const fetchProviders = async () => {
     try {
       setLoading(true);
@@ -146,18 +288,45 @@ function Services() {
     fetchProviders();
   }, []);
 
-  // Change category
+  // Change category without removing other filters
   const changeCategory = (slug) => {
+    const params = new URLSearchParams(searchParams);
+
     if (slug === "all") {
-      setSearchParams({});
+      params.delete("category");
     } else {
-      setSearchParams({ category: slug });
+      params.set("category", slug);
     }
+
+    if (search.trim()) {
+      params.set("search", search.trim());
+    } else {
+      params.delete("search");
+    }
+
+    if (selectedVillage !== "सभी गाँव") {
+      params.set("village", selectedVillage);
+    } else {
+      params.delete("village");
+    }
+
+    setSearchParams(params);
+  };
+
+  // Update Search
+  const handleSearchChange = (value) => {
+    setSearch(value);
+  };
+
+  // Update Village
+  const handleVillageChange = (value) => {
+    setSelectedVillage(value);
   };
 
   // Filter providers
   const filteredProviders = useMemo(() => {
     const searchText = normalize(search);
+    const villageText = normalize(selectedVillage);
 
     return providers.filter((provider) => {
       const providerName = normalize(provider.name);
@@ -165,6 +334,7 @@ function Services() {
       const providerVillage = normalize(provider.village);
       const providerDescription = normalize(provider.description);
 
+      // Search by name, service, village and description
       const matchesSearch =
         !searchText ||
         providerName.includes(searchText) ||
@@ -172,20 +342,32 @@ function Services() {
         providerVillage.includes(searchText) ||
         providerDescription.includes(searchText);
 
+      // Category filter
       const providerSlug = getProviderCategorySlug(provider.service);
 
       const matchesCategory =
         selectedCategory === "all" ||
         providerSlug === selectedCategory;
 
+      // Village filter
       const matchesVillage =
         selectedVillage === "सभी गाँव" ||
-        providerVillage === normalize(selectedVillage);
+        providerVillage === villageText;
 
-      return matchesSearch && matchesCategory && matchesVillage;
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesVillage
+      );
     });
-  }, [providers, search, selectedCategory, selectedVillage]);
+  }, [
+    providers,
+    search,
+    selectedCategory,
+    selectedVillage,
+  ]);
 
+  // Clear all filters
   const clearFilters = () => {
     setSearch("");
     setSelectedVillage("सभी गाँव");
@@ -196,6 +378,7 @@ function Services() {
     (category) => category.slug === selectedCategory
   );
 
+  // Contact provider
   const handleContact = (provider) => {
     if (!provider.mobile) {
       alert("इस प्रोवाइडर का मोबाइल नंबर उपलब्ध नहीं है।");
@@ -203,6 +386,7 @@ function Services() {
     }
 
     const number = String(provider.mobile).replace(/\D/g, "");
+
     window.location.href = `tel:${number}`;
   };
 
@@ -222,6 +406,7 @@ function Services() {
               <h1 className="text-xl font-extrabold text-green-800">
                 KaamSaathi
               </h1>
+
               <p className="text-[10px] text-gray-500">
                 काम आपका, साथी हमारा!
               </p>
@@ -250,6 +435,7 @@ function Services() {
               Register
             </Link>
           </div>
+
         </div>
       </header>
 
@@ -273,6 +459,7 @@ function Services() {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-green-50">
+
             <span className="flex items-center gap-2">
               <ShieldCheck size={18} />
               Verified प्रोवाइडर
@@ -287,6 +474,7 @@ function Services() {
               <Phone size={18} />
               सीधे संपर्क की सुविधा
             </span>
+
           </div>
         </div>
       </section>
@@ -295,13 +483,15 @@ function Services() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 -mt-5 relative z-10">
         <div className="bg-white p-3 sm:p-4 rounded-2xl shadow-lg border border-gray-100 grid grid-cols-1 md:grid-cols-[1fr_250px] gap-3">
 
+          {/* Search Input */}
           <div className="flex items-center gap-3 px-3 border border-gray-200 rounded-xl">
+
             <Search className="text-green-700 shrink-0" size={21} />
 
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="काम, सेवा या व्यक्ति का नाम खोजें..."
               className="w-full py-4 outline-none text-sm sm:text-base text-gray-700"
             />
@@ -310,18 +500,22 @@ function Services() {
               <button
                 onClick={() => setSearch("")}
                 aria-label="खोज हटाएँ"
+                type="button"
               >
                 <X size={18} className="text-gray-400" />
               </button>
             )}
+
           </div>
 
+          {/* Village Filter */}
           <div className="flex items-center gap-3 border border-gray-200 rounded-xl px-3">
+
             <MapPin size={20} className="text-green-700 shrink-0" />
 
             <select
               value={selectedVillage}
-              onChange={(e) => setSelectedVillage(e.target.value)}
+              onChange={(e) => handleVillageChange(e.target.value)}
               className="w-full py-4 outline-none bg-transparent text-sm sm:text-base text-gray-700"
             >
               {villages.map((village) => (
@@ -330,6 +524,7 @@ function Services() {
                 </option>
               ))}
             </select>
+
           </div>
 
         </div>
@@ -393,10 +588,50 @@ function Services() {
             disabled={loading}
             className="flex items-center gap-2 text-sm font-semibold text-green-700 hover:text-green-900 disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            <RefreshCw
+              size={16}
+              className={loading ? "animate-spin" : ""}
+            />
             Refresh
           </button>
+
         </div>
+
+        {/* ACTIVE FILTERS */}
+        {(search || selectedVillage !== "सभी गाँव" || selectedCategory !== "all") && (
+          <div className="flex flex-wrap items-center gap-2 mb-6">
+
+            <span className="text-sm text-gray-500">
+              Active Filters:
+            </span>
+
+            {search && (
+              <span className="bg-green-50 text-green-800 px-3 py-1.5 rounded-full text-xs font-semibold">
+                Search: {search}
+              </span>
+            )}
+
+            {selectedVillage !== "सभी गाँव" && (
+              <span className="bg-orange-50 text-orange-800 px-3 py-1.5 rounded-full text-xs font-semibold">
+                गाँव: {selectedVillage}
+              </span>
+            )}
+
+            {selectedCategory !== "all" && (
+              <span className="bg-blue-50 text-blue-800 px-3 py-1.5 rounded-full text-xs font-semibold">
+                {activeCategory?.name}
+              </span>
+            )}
+
+            <button
+              onClick={clearFilters}
+              className="text-xs font-bold text-red-600 hover:text-red-800"
+            >
+              सभी हटाएँ
+            </button>
+
+          </div>
+        )}
 
         {/* LOADING */}
         {loading && (
@@ -408,11 +643,13 @@ function Services() {
               >
                 <div className="flex gap-3 items-center">
                   <div className="w-14 h-14 rounded-full bg-gray-200" />
+
                   <div className="flex-1">
                     <div className="h-4 bg-gray-200 rounded w-3/4" />
                     <div className="h-3 bg-gray-200 rounded w-1/2 mt-2" />
                   </div>
                 </div>
+
                 <div className="h-3 bg-gray-200 rounded mt-6 w-2/3" />
                 <div className="h-3 bg-gray-200 rounded mt-3 w-1/2" />
                 <div className="h-10 bg-gray-200 rounded-xl mt-6" />
@@ -424,7 +661,10 @@ function Services() {
         {/* ERROR */}
         {!loading && error && (
           <div className="bg-white rounded-2xl py-12 px-5 text-center">
-            <p className="text-red-600 font-semibold">{error}</p>
+
+            <p className="text-red-600 font-semibold">
+              {error}
+            </p>
 
             <button
               onClick={fetchProviders}
@@ -433,6 +673,7 @@ function Services() {
               <RefreshCw size={17} />
               दोबारा कोशिश करें
             </button>
+
           </div>
         )}
 
@@ -448,15 +689,18 @@ function Services() {
 
                 {/* PROVIDER PROFILE */}
                 <div className="flex items-center gap-3">
+
                   <div className="w-14 h-14 shrink-0 rounded-full bg-green-100 text-green-800 flex items-center justify-center text-xl font-extrabold">
                     {getInitials(provider.name)}
                   </div>
 
                   <div className="min-w-0 flex-1">
+
                     <div className="flex items-center gap-1">
                       <h4 className="font-bold text-gray-900 truncate">
                         {provider.name}
                       </h4>
+
                       <BadgeCheck
                         size={17}
                         className="shrink-0 text-green-600"
@@ -466,7 +710,9 @@ function Services() {
                     <p className="text-sm text-green-700 font-semibold mt-1">
                       {provider.service}
                     </p>
+
                   </div>
+
                 </div>
 
                 {/* DESCRIPTION */}
@@ -481,7 +727,10 @@ function Services() {
 
                   {provider.village && (
                     <div className="flex items-center gap-2 text-sm text-gray-600">
-                      <MapPin size={17} className="text-orange-500 shrink-0" />
+                      <MapPin
+                        size={17}
+                        className="text-orange-500 shrink-0"
+                      />
                       {provider.village}
                     </div>
                   )}
@@ -490,7 +739,10 @@ function Services() {
                     provider.experience !== null &&
                     provider.experience !== "" && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <BriefcaseBusiness size={17} className="text-green-600 shrink-0" />
+                        <BriefcaseBusiness
+                          size={17}
+                          className="text-green-600 shrink-0"
+                        />
                         {provider.experience} साल का अनुभव
                       </div>
                     )}
@@ -552,6 +804,7 @@ function Services() {
             >
               सभी Filter हटाएँ
             </button>
+
           </div>
         )}
 
@@ -590,15 +843,24 @@ function Services() {
             <h3 className="text-xl font-extrabold">
               KaamSaathi 🤝
             </h3>
+
             <p className="text-sm text-green-100 mt-1">
               काम आपका, साथी हमारा!
             </p>
           </div>
 
           <div className="flex items-center gap-5 text-sm text-green-100">
-            <Link to="/" className="hover:text-white">होम</Link>
-            <Link to="/login" className="hover:text-white">Login</Link>
-            <Link to="/register" className="hover:text-white">Register</Link>
+            <Link to="/" className="hover:text-white">
+              होम
+            </Link>
+
+            <Link to="/login" className="hover:text-white">
+              Login
+            </Link>
+
+            <Link to="/register" className="hover:text-white">
+              Register
+            </Link>
           </div>
 
         </div>

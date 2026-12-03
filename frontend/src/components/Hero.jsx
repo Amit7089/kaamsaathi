@@ -1,5 +1,7 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
   Search,
   MapPin,
@@ -30,7 +32,12 @@ function Hero() {
   const [location, setLocation] = useState("");
   const [search, setSearch] = useState("");
 
-  const handleSearch = () => {
+  const navigate = useNavigate();
+
+  // SEARCH SERVICES
+  const handleSearch = (e) => {
+    e?.preventDefault();
+
     if (!location) {
       alert("कृपया अपना गाँव चुनें");
       return;
@@ -41,7 +48,12 @@ function Hero() {
       return;
     }
 
-    alert(`आपकी खोज: ${search}, क्षेत्र: ${location}`);
+    const queryParams = new URLSearchParams({
+      search: search.trim(),
+      village: location,
+    });
+
+    navigate(`/services?${queryParams.toString()}`);
   };
 
   return (
@@ -51,6 +63,7 @@ function Hero() {
     >
       {/* Background Decorations */}
       <div className="pointer-events-none absolute -top-40 -right-40 h-96 w-96 rounded-full bg-green-100/70 blur-3xl" />
+
       <div className="pointer-events-none absolute bottom-0 -left-40 h-80 w-80 rounded-full bg-orange-100/50 blur-3xl" />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -64,6 +77,7 @@ function Hero() {
             {/* Trust Label */}
             <div className="inline-flex items-center gap-2 text-green-800">
               <ShieldCheck size={20} className="text-green-600" />
+
               <span className="text-xs sm:text-sm font-bold">
                 आपके क्षेत्र की भरोसेमंद सेवाएँ
               </span>
@@ -72,6 +86,7 @@ function Hero() {
             {/* Heading */}
             <h1 className="mt-5 text-[36px] leading-[1.2] sm:text-5xl lg:text-[54px] xl:text-[62px] font-extrabold tracking-tight text-gray-900">
               अब हर काम के लिए
+
               <span className="block mt-2 text-green-700">
                 सही साथी मिलेगा!
               </span>
@@ -87,10 +102,14 @@ function Hero() {
             {/* SEARCH */}
             <div className="mt-7 max-w-2xl">
 
-              <div className="rounded-2xl bg-white border border-gray-200 shadow-[0_10px_30px_rgba(22,101,52,0.08)] p-3">
+              <form
+                onSubmit={handleSearch}
+                className="rounded-2xl bg-white border border-gray-200 shadow-[0_10px_30px_rgba(22,101,52,0.08)] p-3"
+              >
 
                 {/* Village Selection */}
                 <div className="flex items-center gap-3 px-2 py-3 border-b border-gray-100">
+
                   <MapPin
                     size={21}
                     className="shrink-0 text-orange-500"
@@ -100,8 +119,11 @@ function Hero() {
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="w-full bg-transparent text-sm sm:text-base text-gray-700 outline-none cursor-pointer"
+                    required
                   >
-                    <option value="">अपना गाँव चुनें</option>
+                    <option value="">
+                      अपना गाँव चुनें
+                    </option>
 
                     {villages.map((village) => (
                       <option key={village} value={village}>
@@ -109,10 +131,12 @@ function Hero() {
                       </option>
                     ))}
                   </select>
+
                 </div>
 
                 {/* Service Search */}
                 <div className="flex items-center gap-3 px-2 py-3">
+
                   <Search
                     size={21}
                     className="shrink-0 text-gray-400"
@@ -122,24 +146,24 @@ function Hero() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleSearch();
-                    }}
                     placeholder="कौन सी सर्विस चाहिए?"
                     className="w-full min-w-0 bg-transparent text-sm sm:text-base text-gray-700 outline-none placeholder:text-gray-400"
+                    required
                   />
+
                 </div>
 
                 {/* Search Button */}
                 <button
-                  onClick={handleSearch}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold py-3.5 transition-colors"
+                  type="submit"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-green-700 hover:bg-green-800 active:scale-[0.99] text-white font-bold py-3.5 transition-all"
                 >
                   <Search size={19} />
                   सर्विस खोजें
                 </button>
 
-              </div>
+              </form>
+
             </div>
 
             {/* Desktop Trust Features */}
@@ -167,7 +191,6 @@ function Hero() {
           {/* RIGHT IMAGE */}
           <div className="relative w-full">
 
-            {/* Image */}
             <div className="relative overflow-hidden rounded-[24px] sm:rounded-[32px] lg:rounded-[40px]">
 
               <img
@@ -181,6 +204,7 @@ function Hero() {
 
               {/* Image Text */}
               <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 text-white">
+
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold">
                   <CheckCircle2 size={17} />
                   स्थानीय सर्विस प्रोवाइडर
@@ -189,6 +213,7 @@ function Hero() {
                 <h2 className="mt-1 text-xl sm:text-2xl lg:text-3xl font-extrabold">
                   काम आपका, साथी हमारा!
                 </h2>
+
               </div>
 
             </div>
@@ -200,6 +225,7 @@ function Hero() {
 
             <div className="flex flex-col items-center text-center gap-2">
               <ShieldCheck size={25} className="text-green-600" />
+
               <span className="text-[11px] font-bold text-gray-700">
                 भरोसेमंद प्रोवाइडर
               </span>
@@ -207,6 +233,7 @@ function Hero() {
 
             <div className="flex flex-col items-center text-center gap-2">
               <Clock size={25} className="text-orange-500" />
+
               <span className="text-[11px] font-bold text-gray-700">
                 आसान बुकिंग
               </span>
@@ -214,6 +241,7 @@ function Hero() {
 
             <div className="flex flex-col items-center text-center gap-2">
               <Users size={25} className="text-green-600" />
+
               <span className="text-[11px] font-bold text-gray-700">
                 स्थानीय सेवाएँ
               </span>
